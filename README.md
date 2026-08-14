@@ -1,7 +1,8 @@
 # DSHicon
 
-DeepSeek Harness 前端动态头像插件:一个常驻 Web GUI 右下角的 WebGL2
-"ORB" 程序化球体,其调色板与运动参数随**任务状态**实时变化。
+DeepSeek Harness 前端动态头像插件:一个常驻会话栏下方环境读出带
+(`conversation.composer.dock`)的 WebGL2 "ORB" 程序化球体,其调色板
+与运动参数随**任务状态**实时变化。
 
 - 执行不同工具 → 按工具名切换配色与流速(终端绿 / 墨蓝 / 紫罗兰 / 青 …)
 - 模型深度思考(生成、工具间隙推理)→ 紫罗兰"思维漩涡"形态
@@ -16,7 +17,7 @@ DeepSeek Harness 前端动态头像插件:一个常驻 Web GUI 右下角的 WebG
 | --- | --- |
 | `assets/orb.js` | ORB 渲染器规范副本(UMD 导出 `Orb.createOrb` / `Orb.DEFAULT_CONFIG`) |
 | `src/host.js` | 插件 Host 半区函数体:事件驱动的全局状态机 + RPC `dshicon/status` |
-| `src/client.js` | 插件 Client 半区函数体:内联 ORB 副本 + 状态映射 + `shell.overlay` 挂载 |
+| `src/client.js` | 插件 Client 半区函数体:内联 ORB 副本 + 状态映射 + `conversation.composer.dock` 挂载 |
 | `README.md` | 本文档 |
 
 > `src/client.js` 中的 ORB 实现是 `assets/orb.js` 的同步副本(动态插件代码

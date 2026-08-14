@@ -1,4 +1,5 @@
-// DSHicon — Client half: floating status-driven ORB avatar in `shell.overlay`.
+// DSHicon — Client half: ambient status-driven ORB avatar in the
+// conversation composer dock (band under the input, ambient readout slot).
 // The ORB renderer below is a verbatim copy of assets/orb.js (createOrb only).
 // Keep the two in sync when tuning the shader.
 //
@@ -572,9 +573,10 @@ function configFor(state) {
 
 var CELL_CSS = [
   '.dshorb-cell {',
-  '  position: fixed; right: 22px; bottom: 22px; width: 108px; height: 108px;',
-  '  pointer-events: none; z-index: 20;',
-  '  filter: drop-shadow(0 8px 28px rgba(15, 15, 35, 0.38));',
+  '  display: inline-block; vertical-align: middle;',
+  '  width: 64px; height: 64px;',
+  '  pointer-events: none;',
+  '  filter: drop-shadow(0 4px 14px rgba(15, 15, 35, 0.32));',
   '}',
 ].join('\n')
 
@@ -705,8 +707,8 @@ return {
       interval: (cb, delay) => ctx.interval(cb, delay),
       timeout: (cb, delay) => ctx.timeout(cb, delay),
     }
-    slots.inject('shell.overlay', () => slots.register(
-      { name: 'shell.overlay', id: 'dshorb', order: 50 },
+    slots.inject('conversation.composer.dock', () => slots.register(
+      { name: 'conversation.composer.dock', id: 'dshorb', order: 5 },
       (props) => React.createElement(OrbAvatar, Object.assign({}, props, { timer })),
     ))
   },
