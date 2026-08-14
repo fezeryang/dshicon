@@ -1,5 +1,6 @@
 // DSHicon — Client half: ambient status-driven ORB avatar in the
-// conversation composer dock (band under the input, ambient readout slot).
+// input card's tool row (`conversation.input.left`), 36px, inline next to
+// the resident chrome — appears alongside the live "Deep diving..." state.
 // The ORB renderer below is a verbatim copy of assets/orb.js (createOrb only).
 // Keep the two in sync when tuning the shader.
 //
@@ -574,9 +575,10 @@ function configFor(state) {
 var CELL_CSS = [
   '.dshorb-cell {',
   '  display: inline-block; vertical-align: middle;',
-  '  width: 64px; height: 64px;',
+  '  width: 36px; height: 36px;',
   '  pointer-events: none;',
-  '  filter: drop-shadow(0 4px 14px rgba(15, 15, 35, 0.32));',
+  '  filter: drop-shadow(0 3px 10px rgba(15, 15, 35, 0.28));',
+  '  margin: 0 6px;',
   '}',
 ].join('\n')
 
@@ -707,8 +709,8 @@ return {
       interval: (cb, delay) => ctx.interval(cb, delay),
       timeout: (cb, delay) => ctx.timeout(cb, delay),
     }
-    slots.inject('conversation.composer.dock', () => slots.register(
-      { name: 'conversation.composer.dock', id: 'dshorb', order: 5 },
+    slots.inject('conversation.input.left', () => slots.register(
+      { name: 'conversation.input.left', id: 'dshorb', order: 100 },
       (props) => React.createElement(OrbAvatar, Object.assign({}, props, { timer })),
     ))
   },
