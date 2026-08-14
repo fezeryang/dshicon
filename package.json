@@ -1,0 +1,36 @@
+{
+  "name": "dshicon",
+  "version": "0.1.0",
+  "description": "Ambient status-driven WebGL2 ORB avatar for DeepSeek Harness: a host task-status state machine plus a client orb that reflects agent/tool/error phase and teleports into the running turn's status row.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./dist/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "timer"
+      ],
+      "immediately": true
+    }
+  },
+  "files": [
+    "index.js",
+    "dist/client.js",
+    "src/",
+    "assets/",
+    "scripts/",
+    "README.md"
+  ],
+  "scripts": {
+    "build:client": "node scripts/build-client.mjs"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0"
+  },
+  "license": "MIT"
+}

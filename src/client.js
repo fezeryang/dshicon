@@ -1,6 +1,11 @@
-// DSHicon — Client half: ambient status-driven ORB avatar in the
-// input card's tool row (`conversation.input.left`), 36px, inline next to
-// the resident chrome — appears alongside the live "Deep diving..." state.
+// DSHicon — Client half: ambient status-driven ORB avatar.
+// Home base is the input card's tool row (`conversation.input.left`), 36px,
+// but while a turn is running the orb TELEPORTS into the chat flow's
+// "Deep diving..." turn-status row (the "thinking chain"), leading that text.
+// DSH exposes NO slot there — TurnStatus is an internal component — so
+// placement is a MutationObserver-driven DOM teleport of an imperatively
+// created host element. React never owns that element, so the move never
+// fights reconciliation; when the turn ends the orb returns to the input row.
 // The ORB renderer below is a verbatim copy of assets/orb.js (createOrb only).
 // Keep the two in sync when tuning the shader.
 //
@@ -572,15 +577,41 @@ function configFor(state) {
 
 // ── Avatar component ────────────────────────────────────────────────────
 
-var CELL_CSS = [
-  '.dshorb-cell {',
+var HOST_CSS = [
+  '.dshorb-dock { display: inline-flex; align-items: center; margin: 0 6px; }',
+  '.dshorb-dock:empty { display: none; }',
+  '.dshorb-host {',
   '  display: inline-block; vertical-align: middle;',
   '  width: 36px; height: 36px;',
-  '  pointer-events: none;',
+  '  pointer-events: none; flex: none;',
   '  filter: drop-shadow(0 3px 10px rgba(15, 15, 35, 0.28));',
-  '  margin: 0 6px;',
+  '  transition: width .2s ease, height .2s ease, opacity .25s ease, transform .25s ease;',
+  '}',
+  // Inside the running turn-status row: smaller (24px, spec §V), leads the
+  // "Deep diving..." text with a ~10px gap, vertically centred in the 26px row.
+  '.dshorb-host[data-dshorb="dive"] {',
+  '  width: 24px; height: 24px;',
+  '  margin-right: 10px;',
+  '  align-self: center;',
   '}',
 ].join('\n')
+
+// ── Placement ───────────────────────────────────────────────────────────
+// DSH renders the running turn's "Deep diving..." status as an internal
+// <div role="status" aria-live="polite"> inside the chat flow column
+// (`[data-chat-flow]`) — there is NO slot for it. The orb reaches that row by
+// teleporting its own imperatively-created host element into it while a turn
+// runs, and back into the input tool row otherwise. The host is never
+// React-managed, so the move never fights reconciliation; a MutationObserver
+// plus a polling backstop re-asserts placement if React recycles the node.
+var ORB_OWNER = false   // singleton guard: one orb + coordinator globally
+
+function findDiveAnchor() {
+  var flow = document.querySelector('[data-chat-flow]')
+  if (!flow) return null
+  var rows = flow.querySelectorAll('[role="status"][aria-live="polite"]')
+  return rows.length ? rows[rows.length - 1] : null
+}
 
 function OrbAvatar(props) {
   var useSessions = (props && typeof props.useSessions === 'function')
@@ -613,9 +644,6 @@ function OrbAvatar(props) {
   var errorPair = React.useState(false)
   var showError = errorPair[0]
   var setShowError = errorPair[1]
-  var orbPair = React.useState(null)
-  var orb = orbPair[0]
-  var setOrb = orbPair[1]
 
   // Timer helpers come from the apply closure (ctx is not a module-scope
   // global in the client evaluator — it exists only as apply's parameter).
@@ -666,35 +694,72 @@ function OrbAvatar(props) {
   }
   var state = derive()
 
-  React.useEffect(function () {
-    if (orb) orb.update(configFor(state))
-  }, [state.kind, state.tool])
+  // The orb host is created once on mount and teleported between two homes by
+  // the mount effect below; this state effect only pushes the current palette.
+  var dockRef = React.useRef(null)
+  var orbRef = React.useRef(null)
 
-  // Stable across renders: React only detaches the ref when its identity
-  // changes, and useState's lazy initializer runs once.
-  var refPair = React.useState(function () {
-    return function (el) {
-      if (el) {
-        try {
-          setOrb(createOrb(el, mergeConfig(CONFIGS.idle)))
-        } catch (e) {
-          console.error('dshorb: orb creation failed', e)
-          setOrb(null)
-        }
-      } else {
-        setOrb(function (prev) {
-          if (prev && typeof prev.destroy === 'function') prev.destroy()
-          return null
-        })
+  React.useEffect(function () {
+    if (orbRef.current) orbRef.current.update(configFor(state))
+  }, [state.kind, state.tool, state.pendingKind])
+
+  React.useEffect(function () {
+    var dock = dockRef.current
+    if (!dock) return
+    if (ORB_OWNER) return            // another mount already owns the orb
+    ORB_OWNER = true
+
+    // Persistent host element — created imperatively (never React-managed),
+    // so reparenting it never triggers reconciliation.
+    var host = document.createElement('div')
+    host.className = 'dshorb-host'
+    host.setAttribute('data-dshorb', 'dock')
+    host.setAttribute('aria-hidden', 'true')
+    dock.appendChild(host)
+
+    var orb
+    try {
+      orb = createOrb(host, mergeConfig(CONFIGS.idle))
+    } catch (e) {
+      console.error('dshorb: orb creation failed', e)
+      host.remove()
+      ORB_OWNER = false
+      return
+    }
+    orbRef.current = orb
+    try { orb.update(configFor(state)) } catch (e) {}
+
+    // Move the host INTO the "Deep diving..." row while a turn runs, back to
+    // the input tool row otherwise. insertBefore(firstChild) makes the orb
+    // LEAD the dive text. A no-op when already in the right parent, so the
+    // MutationObserver never loops.
+    function place() {
+      var anchor = findDiveAnchor()
+      if (anchor && host.parentElement !== anchor) {
+        host.setAttribute('data-dshorb', 'dive')
+        anchor.insertBefore(host, anchor.firstChild)
+      } else if (!anchor && host.parentElement !== dock) {
+        host.setAttribute('data-dshorb', 'dock')
+        dock.appendChild(host)
       }
     }
-  })
 
-  return React.createElement('div', {
-    ref: refPair[0],
-    className: 'dshorb-cell',
-    'aria-hidden': 'true',
-  })
+    var observer = new MutationObserver(place)
+    observer.observe(document.body, { childList: true, subtree: true })
+    var iv = setInterval(place, 350)
+    place()
+
+    return function () {
+      observer.disconnect()
+      clearInterval(iv)
+      orbRef.current = null
+      try { orb.destroy() } catch (e) {}
+      host.remove()
+      ORB_OWNER = false
+    }
+  }, [])
+
+  return React.createElement('div', { ref: dockRef, className: 'dshorb-dock' })
 }
 
 // ── Plugin ──────────────────────────────────────────────────────────────
@@ -704,7 +769,7 @@ return {
   apply(ctx) {
     const slots = ctx.get('slots')
     if (slots === undefined) return
-    ctx.effect(() => styles.insert(CELL_CSS))
+    ctx.effect(() => styles.insert(HOST_CSS))
     const timer = {
       interval: (cb, delay) => ctx.interval(cb, delay),
       timeout: (cb, delay) => ctx.timeout(cb, delay),
