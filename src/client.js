@@ -613,11 +613,16 @@ function OrbAvatar(props) {
   var orb = orbPair[0]
   var setOrb = orbPair[1]
 
+  // Timer helpers come from the apply closure (ctx is not a module-scope
+  // global in the client evaluator — it exists only as apply's parameter).
+  var timer = (props && props.timer) || null
+
   React.useEffect(function () {
+    if (!timer) return
     var inFlight = false
     var doneTimer = null
     var errTimer = null
-    var stop = ctx.interval(async function () {
+    var stop = timer.interval(async function () {
       if (inFlight) return
       inFlight = true
       try {
@@ -626,12 +631,12 @@ function OrbAvatar(props) {
         if (s && s.justFinished === true) {
           setShowDone(true)
           if (doneTimer) doneTimer()
-          doneTimer = ctx.timeout(function () { doneTimer = null; setShowDone(false) }, 5000)
+          doneTimer = timer.timeout(function () { doneTimer = null; setShowDone(false) }, 5000)
         }
         if (s && s.phase === 'error') {
           setShowError(true)
           if (errTimer) errTimer()
-          errTimer = ctx.timeout(function () { errTimer = null; setShowError(false) }, 6000)
+          errTimer = timer.timeout(function () { errTimer = null; setShowError(false) }, 6000)
         }
       } catch (e) {
         // Host half missing — store-only states (idle/running/waiting) remain.
@@ -696,9 +701,13 @@ return {
     const slots = ctx.get('slots')
     if (slots === undefined) return
     ctx.effect(() => styles.insert(CELL_CSS))
+    const timer = {
+      interval: (cb, delay) => ctx.interval(cb, delay),
+      timeout: (cb, delay) => ctx.timeout(cb, delay),
+    }
     slots.inject('shell.overlay', () => slots.register(
       { name: 'shell.overlay', id: 'dshorb', order: 50 },
-      (props) => React.createElement(OrbAvatar, props),
+      (props) => React.createElement(OrbAvatar, Object.assign({}, props, { timer })),
     ))
   },
 }
